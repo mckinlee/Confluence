@@ -18,6 +18,7 @@ typedef struct {
     DOLSection sections[18];
 } DOLFile;
 
+// Filesystem path arguments use UTF-8 on every platform.
 int  dol_load(DOLFile* d, const char* path);
 void dol_free(DOLFile* d);
 int  dol_va_to_file(const DOLFile* d, uint32_t va, uint32_t size, uint32_t* file_off);

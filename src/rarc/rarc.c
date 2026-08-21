@@ -1,10 +1,10 @@
 #include "confluence/rarc.h"
 #include "confluence/endian.h"
+#include "confluence/file.h"
 #include "confluence/macros.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 
 #define RARC_ATTR_FILE            0x01
 #define RARC_ATTR_DIRECTORY       0x02
@@ -168,7 +168,7 @@ GCArc* gc_arc_open_mem(const void* data, size_t size) {
 }
 
 GCArc* gc_arc_open_file(const char* path) {
-    FILE* f = fopen(path, "rb");
+    FILE* f = confluence_file_open(path, "rb");
     if (!f) return NULL;
     fseek(f, 0, SEEK_END); long sz = ftell(f); fseek(f, 0, SEEK_SET);
     if (sz <= 0) { fclose(f); return NULL; }
@@ -204,13 +204,21 @@ const GCEntry* gc_arc_entry(const GCArc* arc, int index) {
     return &arc->entries[index];
 }
 
+static int is_path_separator(char value) {
+#if defined(_WIN32)
+    return value == '/' || value == '\\';
+#else
+    return value == '/';
+#endif
+}
+
 static void mkdir_p(const char* path) {
     char buf[4096];
     size_t n = strlen(path);
     if (n >= sizeof(buf)) return;
     memcpy(buf, path, n + 1);
     for (size_t i = 1; i < n; i++) {
-        if (buf[i] == '/') {
+        if (is_path_separator(buf[i])) {
             buf[i] = '\0';
             MKDIR_ONE(buf);
             buf[i] = '/';
@@ -248,7 +256,7 @@ int gc_arc_extract_all(GCArc* arc, const char* outputDir) {
                 break;
             }
         }
-        FILE* f = fopen(path, "wb");
+        FILE* f = confluence_file_open(path, "wb");
         if (!f) return -1;
         if (fwrite(arc->data + e->discOffset, 1, e->size, f) != e->size) {
             fclose(f);

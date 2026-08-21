@@ -1,6 +1,7 @@
 #if defined(CONFLUENCE_DOL_YAML)
 
 #include "confluence/yaml.h"
+#include "confluence/file.h"
 #include "confluence/log.h"
 #include <yaml.h>
 #include <stdio.h>
@@ -115,7 +116,7 @@ static int build_body(yaml_parser_t* p, ConfluenceYamlNode* into) {
 }
 
 ConfluenceYamlNode* confluence_yaml_parse_file(const char* path) {
-    FILE* f = fopen(path, "rb");
+    FILE* f = confluence_file_open(path, "rb");
     if (!f) {
         LOG_ERROR("cannot open %s", path);
         return NULL;

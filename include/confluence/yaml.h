@@ -25,6 +25,7 @@ typedef struct ConfluenceYamlNode {
     struct ConfluenceYamlNode* next;
 } ConfluenceYamlNode;
 
+// Filesystem path arguments use UTF-8 on every platform.
 ConfluenceYamlNode* confluence_yaml_parse_file(const char* path);
 void confluence_yaml_free(ConfluenceYamlNode* node);
 

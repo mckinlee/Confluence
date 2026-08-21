@@ -1,0 +1,3 @@
+add_executable(confluence_test_utf8_paths test_utf8_paths.c)
+target_link_libraries(confluence_test_utf8_paths PRIVATE confluence)
+add_test(NAME confluence.utf8-paths COMMAND confluence_test_utf8_paths)

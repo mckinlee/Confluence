@@ -1,12 +1,13 @@
 #include "confluence/dol.h"
 #include "confluence/endian.h"
+#include "confluence/file.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 int dol_load(DOLFile* d, const char* path) {
     memset(d, 0, sizeof(*d));
-    FILE* f = fopen(path, "rb");
+    FILE* f = confluence_file_open(path, "rb");
     if (!f) return -1;
     fseek(f, 0, SEEK_END);
     long sz = ftell(f);

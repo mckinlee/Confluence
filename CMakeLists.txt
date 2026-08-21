@@ -4,8 +4,10 @@ project(Confluence LANGUAGES C VERSION 0.1.0)
 set(CMAKE_C_STANDARD 11)
 
 option(CONFLUENCE_DOL_YAML "DOL/YAML support" ON)
+option(CONFLUENCE_BUILD_TESTS "Build Confluence tests" OFF)
 
 add_library(confluence
+    src/file.c
     src/dol/dol.c
     src/rarc/rarc.c
     src/yaz0/yaz0.c
@@ -53,6 +55,11 @@ if(CONFLUENCE_DOL_YAML)
     else()
         message(FATAL_ERROR "Could not resolve a libyaml target.")
     endif()
+endif()
+
+if(CONFLUENCE_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(test)
 endif()
 
 include(GNUInstallDirs)
