@@ -968,6 +968,16 @@ static char* test_create_unique_root(TestCleanupRegistry* registry) {
 }
 #endif
 
+#ifndef _WIN32
+static int test_remove_posix_path(const char* path) {
+    if (remove(path) == 0 || errno == ENOENT) {
+        return 0;
+    }
+    fprintf(stderr, "Could not remove POSIX test path during cleanup: %s\n", path);
+    return -1;
+}
+#endif
+
 static void write_be16(uint8_t* output, uint16_t value) {
     output[0] = (uint8_t)(value >> 8);
     output[1] = (uint8_t)value;
@@ -1373,22 +1383,33 @@ int main(void) {
 #ifdef CONFLUENCE_DOL_YAML
     static const char yaml_data[] = "name: Confluence\n";
 #endif
+    int result = 0;
+    int cleanup_failed = 0;
+    int extract_result = 0;
+    GCArc* archive = NULL;
+#ifdef CONFLUENCE_DOL_YAML
+    ConfluenceYamlNode* yaml = NULL;
+#endif
     char dol_path[256];
     char rarc_path[256];
+    char nested_path[256];
     char extract_path[256];
+    char extracted_root[512];
     char extracted_file[512];
 #ifdef CONFLUENCE_DOL_YAML
     char yaml_path[256];
 #endif
     snprintf(dol_path, sizeof(dol_path), "%s/test.dol", root);
     snprintf(rarc_path, sizeof(rarc_path), "%s/test.arc", root);
+    snprintf(nested_path, sizeof(nested_path), "%s/nested", root);
     snprintf(extract_path, sizeof(extract_path), "%s/nested/extracted", root);
+    snprintf(extracted_root, sizeof(extracted_root), "%s/ROOT", extract_path);
     snprintf(extracted_file, sizeof(extracted_file), "%s/file.bin", extract_path);
 #ifdef CONFLUENCE_DOL_YAML
     snprintf(yaml_path, sizeof(yaml_path), "%s/test.yaml", root);
 #endif
 
-    if (confluence_directory_create(root) != 0 && errno != EEXIST) {
+    if (confluence_directory_create(root) != 0) {
         fprintf(stderr, "Could not create the Unicode test directory\n");
         return 1;
     }
@@ -1396,48 +1417,76 @@ int main(void) {
     uint8_t dol_bytes[0x100] = {0};
     if (write_file(dol_path, dol_bytes, sizeof(dol_bytes)) != 0) {
         fprintf(stderr, "Could not write a DOL below the Unicode test directory\n");
-        return 2;
+        result = 2;
+        goto cleanup;
     }
     if (write_minimal_rarc(rarc_path) != 0) {
         fprintf(stderr, "Could not write a RARC below the Unicode test directory\n");
-        return 3;
+        result = 3;
+        goto cleanup;
     }
 #ifdef CONFLUENCE_DOL_YAML
     if (write_file(yaml_path, yaml_data, sizeof(yaml_data) - 1) != 0) {
         fprintf(stderr, "Could not write YAML below the Unicode test directory\n");
-        return 4;
+        result = 4;
+        goto cleanup;
     }
 #endif
 
     DOLFile dol;
     if (dol_load(&dol, dol_path) != 0) {
         fprintf(stderr, "dol_load could not open a Unicode path\n");
-        return 5;
+        result = 5;
+        goto cleanup;
     }
     dol_free(&dol);
 
-    GCArc* archive = gc_arc_open_file(rarc_path);
+    archive = gc_arc_open_file(rarc_path);
     if (archive == NULL) {
         fprintf(stderr, "gc_arc_open_file could not open a Unicode path\n");
-        return 6;
+        result = 6;
+        goto cleanup;
     }
-    int result = gc_arc_extract_all(archive, extract_path);
+    extract_result = gc_arc_extract_all(archive, extract_path);
     gc_arc_close(archive);
-    if (result != 0 || !file_matches(extracted_file, rarc_data, sizeof(rarc_data))) {
+    archive = NULL;
+    if (extract_result != 0 || !file_matches(extracted_file, rarc_data, sizeof(rarc_data))) {
         fprintf(stderr, "gc_arc_extract_all did not write the expected bytes below a Unicode path\n");
-        return 7;
+        result = 7;
+        goto cleanup;
     }
 
 #ifdef CONFLUENCE_DOL_YAML
-    ConfluenceYamlNode* yaml = confluence_yaml_parse_file(yaml_path);
+    yaml = confluence_yaml_parse_file(yaml_path);
     const char* name = yaml == NULL ? NULL : confluence_yaml_get_str(yaml, "name");
     if (name == NULL || strcmp(name, "Confluence") != 0) {
-        confluence_yaml_free(yaml);
         fprintf(stderr, "confluence_yaml_parse_file did not read the expected value from a Unicode path\n");
-        return 8;
+        result = 8;
+        goto cleanup;
     }
     confluence_yaml_free(yaml);
+    yaml = NULL;
 #endif
-    return 0;
+
+cleanup:
+    if (archive != NULL) {
+        gc_arc_close(archive);
+    }
+#ifdef CONFLUENCE_DOL_YAML
+    if (yaml != NULL) {
+        confluence_yaml_free(yaml);
+    }
+#endif
+    cleanup_failed |= test_remove_posix_path(extracted_file) != 0;
+    cleanup_failed |= test_remove_posix_path(extracted_root) != 0;
+    cleanup_failed |= test_remove_posix_path(extract_path) != 0;
+    cleanup_failed |= test_remove_posix_path(nested_path) != 0;
+#ifdef CONFLUENCE_DOL_YAML
+    cleanup_failed |= test_remove_posix_path(yaml_path) != 0;
+#endif
+    cleanup_failed |= test_remove_posix_path(rarc_path) != 0;
+    cleanup_failed |= test_remove_posix_path(dol_path) != 0;
+    cleanup_failed |= test_remove_posix_path(root) != 0;
+    return result == 0 && cleanup_failed ? 9 : result;
 #endif
 }
