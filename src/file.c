@@ -6,57 +6,48 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <direct.h>
-#include <windows.h>
 
-static wchar_t* utf8_to_wide(const char* value) {
-    if (value == NULL) {
-        errno = EINVAL;
-        return NULL;
-    }
-
-    int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value, -1, NULL, 0);
-    if (length == 0) {
-        errno = EINVAL;
-        return NULL;
-    }
-
-    wchar_t* wide = malloc((size_t)length * sizeof(wchar_t));
-    if (wide == NULL) {
-        errno = ENOMEM;
-        return NULL;
-    }
-    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value, -1, wide, length) == 0) {
-        free(wide);
-        errno = EINVAL;
-        return NULL;
-    }
-    return wide;
-}
+#define CONFLUENCE_FILE_WINDOWS_IMPLEMENTATION
+#include "file_windows.h"
 
 FILE* confluence_file_open(const char* path, const char* mode) {
-    wchar_t* wide_path = utf8_to_wide(path);
+    if (path == NULL || mode == NULL) {
+        confluence_set_path_error(ERROR_INVALID_PARAMETER, EINVAL);
+        return NULL;
+    }
+    ConfluenceWindowsErrorState incoming_error = confluence_capture_windows_error_state();
+    wchar_t* wide_path = confluence_prepare_utf8_windows_path(path, CONFLUENCE_WINDOWS_FILE_PATH);
     if (wide_path == NULL) {
         return NULL;
     }
-    wchar_t* wide_mode = utf8_to_wide(mode);
+    wchar_t* wide_mode = confluence_utf8_to_wide(mode);
     if (wide_mode == NULL) {
+        ConfluenceWindowsErrorState error = confluence_capture_windows_error_state();
         free(wide_path);
+        confluence_restore_windows_error_state(error);
         return NULL;
     }
 
+    confluence_restore_windows_error_state(incoming_error);
     FILE* file = _wfopen(wide_path, wide_mode);
+    ConfluenceWindowsErrorState result_error = confluence_capture_windows_error_state();
     free(wide_mode);
     free(wide_path);
+    confluence_restore_windows_error_state(result_error);
     return file;
 }
 
 int confluence_directory_create(const char* path) {
-    wchar_t* wide_path = utf8_to_wide(path);
+    ConfluenceWindowsErrorState incoming_error = confluence_capture_windows_error_state();
+    wchar_t* wide_path = confluence_prepare_utf8_windows_path(path, CONFLUENCE_WINDOWS_DIRECTORY_PATH);
     if (wide_path == NULL) {
         return -1;
     }
+    confluence_restore_windows_error_state(incoming_error);
     int result = _wmkdir(wide_path);
+    ConfluenceWindowsErrorState result_error = confluence_capture_windows_error_state();
     free(wide_path);
+    confluence_restore_windows_error_state(result_error);
     return result;
 }
 #else
